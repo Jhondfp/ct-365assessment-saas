@@ -45,8 +45,9 @@ export const externalConn = (server: string, database: string, user: string, pas
 export const normalizeServer = (v: string) => v.trim().replace(/^tcp:/i, "").replace(/,\s*1433$/, "").replace(/:1433$/, "").toLowerCase();
 
 export const dbNameFor = (slug: string) => `${cfg().prefix}${slug}`.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 120);
+/** Nome entre colchetes para DDL (banco, elastic pool, usuário). Hífen é válido no Azure SQL (o pool é "ctassess-pool"). */
 const quoteName = (n: string) => {
-  if (!/^[A-Za-z0-9_]+$/.test(n)) throw new Error(`Nome de banco inválido: ${n}`);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(n)) throw new Error(`Nome inválido para o SQL: ${n}`);
   return `[${n}]`;
 };
 

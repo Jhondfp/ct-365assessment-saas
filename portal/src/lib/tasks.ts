@@ -58,7 +58,9 @@ export async function claimTask(workerId: string, assessmentId?: string): Promis
       assessment: { status: "RUNNING" },
       OR: [{ status: "QUEUED" }, { status: "RUNNING", heartbeatAt: { lt: stale } }, { status: "FAILED", attempts: { lt: TASK_MAX_ATTEMPTS } }],
     },
-    orderBy: [{ createdAt: "asc" }, { seq: "asc" }], take: 20,
+    // menores primeiro: os lotes são criados do maior para o menor (seq 1 = site gigante), então seq decrescente
+    // entrega antes os lotes de sites pequenos e o relatório fica com a maior parte dos sites mais cedo
+    orderBy: [{ seq: "desc" }], take: 20,
     include: { assessment: { select: { params: true } } },
   });
   const capCache = new Map<string, boolean>();

@@ -274,7 +274,8 @@ function Process-Site {
             }
 
             $fileType = $null
-            if ($fv.FileLeafRef -match '\.([a-zA-Z0-9]+)$') { $fileType = $Matches[1].ToLower() }
+            # extensão de verdade tem poucos caracteres; "nome.6123bef7d735..." não é extensão (e estoura file_type NVARCHAR(32))
+            if ($fv.FileLeafRef -match '\.([a-zA-Z0-9]{1,16})$') { $fileType = $Matches[1].ToLower() }
 
             $obj = [PSCustomObject]@{
                 ExecutionId               = $global:executionId

@@ -148,6 +148,8 @@ model Assessment {
   startedAt    DateTime?
   finishedAt   DateTime?
   heartbeatAt  DateTime?
+  /// quando o container atual pediu a configuração (início da tentativa atual)
+  attemptStartedAt DateTime?
 
   fullLog      AssessmentLog?
   tasks        AssessmentTask[]

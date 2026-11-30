@@ -116,7 +116,7 @@ async function resumeCollection_(id: string) {
   const running = await prisma.assessment.count({ where: { clientId: a.clientId, status: { in: [...ACTIVE] } } });
   if (running) throw new Error("Já existe uma execução ativa para este cliente. Aguarde terminar ou cancele.");
   await prisma.assessmentTask.updateMany({ where: { assessmentId: id, status: { not: "DONE" } }, data: { status: "QUEUED", attempts: 0, runnerRef: null, heartbeatAt: null, error: null } });
-  await prisma.assessment.update({ where: { id }, data: { status: "QUEUED", runner: "queue", finishedAt: null, error: null, heartbeatAt: null } });
+  await prisma.assessment.update({ where: { id }, data: { status: "QUEUED", runner: "queue", finishedAt: null, error: null, heartbeatAt: null, attempts: 0, attemptStartedAt: null } });
   await audit(prisma, "Assessment", id, "RESUME", me.id, { cliente: a.client.name, status_anterior: a.status });
   revalidatePath(`/execucoes/${id}`);
   return "Coleta de volta na fila: continua de onde parou.";

@@ -73,7 +73,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const updated = await prisma.assessment.update({
     where: { id },
-    data: { status: "RUNNING", attempts: { increment: 1 }, startedAt: a.startedAt ?? new Date(), heartbeatAt: new Date() },
+    data: { status: "RUNNING", attempts: { increment: 1 }, attemptStartedAt: new Date(), startedAt: a.startedAt ?? new Date(), heartbeatAt: new Date() },
   });
   return Response.json({
     executionId: a.id,

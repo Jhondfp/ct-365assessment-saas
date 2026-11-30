@@ -71,6 +71,12 @@ export async function reconcile(id: string) {
 const MAX_ATTEMPTS = 4;
 /** Sem sinal do worker por este tempo = o container caiu e a coleta volta para a fila (retomada). */
 const QUEUE_STALE_MS = 10 * 60_000;
+/**
+ * Tentativa que trabalhou pelo menos isto antes de parar (ex.: limite de 24 h do container, falta de memória num
+ * site gigante) não conta para MAX_ATTEMPTS: houve progresso e a retomada continua de onde parou. O limite vale
+ * para quedas seguidas sem progresso.
+ */
+const PRODUCTIVE_MS = 60 * 60_000;
 
 /**
  * Fila de coletas (JOB_RUNNER=queue): entrega ao worker a próxima coleta. Prioriza retomar uma coleta cujo worker
@@ -84,14 +90,18 @@ export async function claimNext(workerId: string) {
     orderBy: { createdAt: "asc" }, take: 5,
   });
   for (const o of orphans) {
-    if (o.attempts >= MAX_ATTEMPTS) {
+    const productive = !!(o.attemptStartedAt && o.heartbeatAt && o.heartbeatAt.getTime() - o.attemptStartedAt.getTime() >= PRODUCTIVE_MS);
+    if (o.attempts >= MAX_ATTEMPTS && !productive) {
       await prisma.assessment.updateMany({
         where: { id: o.id, status: o.status },
         data: { status: "FAILED", finishedAt: new Date(), error: o.error ?? `O worker parou de responder ${o.attempts} vezes nesta coleta; desistindo.` },
       });
       continue;
     }
-    const r = await prisma.assessment.updateMany({ where: { id: o.id, status: o.status, heartbeatAt: o.heartbeatAt }, data: { status: "STARTING", runnerRef: workerId, heartbeatAt: new Date() } });
+    const r = await prisma.assessment.updateMany({
+      where: { id: o.id, status: o.status, heartbeatAt: o.heartbeatAt },
+      data: { status: "STARTING", runnerRef: workerId, heartbeatAt: new Date(), ...(productive && o.attempts > 0 ? { attempts: { decrement: 1 } } : {}) },
+    });
     if (r.count) return o.id;
   }
   const next = await prisma.assessment.findMany({ where: { runner: "queue", status: "QUEUED" }, orderBy: { createdAt: "asc" }, take: 5 });

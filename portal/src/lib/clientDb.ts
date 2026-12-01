@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { randomBytes } from "node:crypto";
 import { getSecret, secretName, setSecret } from "./secrets";
-import { dbNameFor, ensureAppUser, externalConn, latestTenantVersion, managedConn, provisionTenantDb, type DbConn } from "./tenantDb";
+import { dbNameFor, ensureAppUser, ensureDbHeadroom, externalConn, latestTenantVersion, managedConn, provisionTenantDb, type DbConn } from "./tenantDb";
 
 type ClientDbFields = { id: string; slug: string; dbMode: string; dbServer: string | null; dbUser: string | null; dbName: string | null };
 
@@ -67,11 +67,27 @@ export async function provisionClientDb(clientId: string) {
   }
 }
 
-/** Garante banco pronto e schema na última versão antes de uma coleta. */
+/** Garante banco pronto e schema na última versão antes de uma coleta (e espaço livre no banco gerenciado). */
 export async function ensureClientDb(id: string) {
   const c = await prisma.client.findUniqueOrThrow({ where: { id } });
-  if (c.dbStatus === "PROVISIONADO" && c.dbSchemaVersion >= (await latestTenantVersion()) && c.dbName) return;
-  await provisionClientDb(id);
+  if (!(c.dbStatus === "PROVISIONADO" && c.dbSchemaVersion >= (await latestTenantVersion()) && c.dbName)) await provisionClientDb(id);
+  await checkClientDbHeadroom(id, true);
+}
+
+const headroomAt = new Map<string, number>();
+/** Aumenta o limite do banco gerenciado quando está enchendo (no máximo a cada 10 min por cliente, salvo `force`). */
+export async function checkClientDbHeadroom(clientId: string, force = false) {
+  const last = headroomAt.get(clientId) ?? 0;
+  if (!force && Date.now() - last < 10 * 60_000) return;
+  headroomAt.set(clientId, Date.now());
+  try {
+    const c = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!c || c.dbMode === "EXTERNAL" || c.dbStatus !== "PROVISIONADO" || !c.dbName) return;
+    const msg = await ensureDbHeadroom(await clientConn(c, { admin: true }));
+    if (msg) console.log(`[banco] ${msg}`);
+  } catch (e) {
+    console.warn(`[banco] não foi possível verificar o espaço do banco do cliente ${clientId}: ${e instanceof Error ? e.message : e}`);
+  }
 }
 
 /** Runner das execuções trazidas do banco do cliente (feitas fora do portal, ex.: ct-assessmentspo on-premises). */

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { loadActive, mergeLog } from "@/lib/jobChannel";
 import { getSecret, secretName } from "@/lib/secrets";
-import { clientConn } from "@/lib/clientDb";
+import { checkClientDbHeadroom, clientConn } from "@/lib/clientDb";
 import { type LogLine } from "@/lib/status";
 
 /**
@@ -113,6 +113,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (body.error) data.error = String(body.error).slice(0, 8000);
   } else if (a.status !== "RUNNING") data.status = "RUNNING";
   await prisma.assessment.update({ where: { id }, data });
+  // banco gerenciado cobra pelo tamanho máximo: durante a coleta, aumenta o limite se estiver enchendo (a cada 10 min)
+  if (!data.status || data.status === "RUNNING") void checkClientDbHeadroom(a.clientId);
   // Fim de uma exclusão de coleta: some do portal se deu certo; se falhou, a coleta volta ao status anterior
   if (a.kind === "EXCLUSAO" && data.status) {
     const p = JSON.parse(a.params) as { delete_execution?: string; previous_status?: string };

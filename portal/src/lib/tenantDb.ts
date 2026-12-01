@@ -19,6 +19,9 @@ const cfg = () => ({
   user: process.env.TENANT_SQL_USER ?? "",
   password: process.env.TENANT_SQL_PASSWORD ?? "",
   pool: process.env.TENANT_SQL_ELASTIC_POOL?.trim() || null,
+  // sem pool: cada banco novo é um Azure SQL próprio (padrão serverless GP_S_Gen5_2: paga só o uso e pausa ocioso)
+  serviceObjective: process.env.TENANT_SQL_SERVICE_OBJECTIVE?.trim() || null,
+  maxSizeGB: Math.max(1, Number(process.env.TENANT_DB_MAX_SIZE_GB ?? 16) || 16),
   trust: process.env.TENANT_SQL_TRUST_CERT === "true",
   prefix: process.env.TENANT_DB_PREFIX ?? "ctassess_",
 });
@@ -140,8 +143,14 @@ export async function provisionTenantDb(c: DbConn, currentVersion: number, log: 
     if (!exists.recordset.length) {
       const ep = cfg().pool;
       const q = quoteName(c.database);
-      log(`Criando o banco ${c.database}${ep ? ` no elastic pool ${ep}` : ""}…`);
-      await master.request().batch(ep ? `CREATE DATABASE ${q} (SERVICE_OBJECTIVE = ELASTIC_POOL(name = ${quoteName(ep)}))` : `CREATE DATABASE ${q}`);
+      const so = cfg().serviceObjective;
+      if (so && !/^[A-Za-z0-9_]+$/.test(so)) throw new Error(`TENANT_SQL_SERVICE_OBJECTIVE inválido: ${so}`);
+      log(`Criando o banco ${c.database}${ep ? ` no elastic pool ${ep}` : so ? ` (${so}, até ${cfg().maxSizeGB} GB; cresce sozinho quando enche)` : ""}…`);
+      await master.request().batch(
+        ep ? `CREATE DATABASE ${q} (SERVICE_OBJECTIVE = ELASTIC_POOL(name = ${quoteName(ep)}))`
+          : so ? `CREATE DATABASE ${q} (EDITION = '${so.startsWith("GP_") ? "GeneralPurpose" : "Standard"}', SERVICE_OBJECTIVE = '${so}', MAXSIZE = ${cfg().maxSizeGB} GB) WITH BACKUP_STORAGE_REDUNDANCY = 'LOCAL'`
+          : `CREATE DATABASE ${q}`,
+      );
     }
     await waitOnline(master, c.database);
   }
@@ -191,4 +200,24 @@ export async function ensureAppUser(admin: DbConn, user: string, password: strin
   }
   else if (reset) await db.request().batch(`ALTER USER ${q} WITH PASSWORD = N'${pwdLit}'`);
   await db.request().batch(`ALTER ROLE db_datareader ADD MEMBER ${q}; ALTER ROLE db_datawriter ADD MEMBER ${q}; GRANT EXECUTE TO ${q};`);
+}
+
+
+/**
+ * Armazenamento no Azure SQL (vCore) é cobrado pelo tamanho MÁXIMO configurado: os bancos nascem pequenos e este
+ * passo dobra o limite (até 1 TB) quando o uso passa de 70%. Só para bancos gerenciados; chamado antes da coleta e,
+ * com intervalo, durante ela. Devolve a mensagem quando aumentou.
+ */
+export async function ensureDbHeadroom(c: DbConn): Promise<string | null> {
+  if (!c.managed) return null;
+  const db = await pool(c);
+  const r = await db.request().query(`SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'MaxSizeInBytes') AS bigint) AS maxb,
+    (SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint)) * 8192 FROM sys.database_files WHERE type = 0) AS used`);
+  const maxb = Number(r.recordset[0]?.maxb ?? 0), used = Number(r.recordset[0]?.used ?? 0);
+  const GB = 1024 ** 3;
+  if (!maxb || used / maxb < 0.7 || maxb >= 1024 * GB) return null;
+  const next = Math.min(1024, Math.ceil((maxb * 2) / GB));
+  const master = await pool({ ...c, database: "master" });
+  await master.request().batch(`ALTER DATABASE ${quoteName(c.database)} MODIFY (MAXSIZE = ${next} GB)`);
+  return `Banco ${c.database}: limite aumentado de ${Math.round(maxb / GB)} para ${next} GB (uso ${Math.round(used / GB)} GB).`;
 }

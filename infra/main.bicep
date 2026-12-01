@@ -21,7 +21,13 @@ param sqlAdminLogin string = 'ctadmin'
 @secure()
 param sqlAdminPassword string
 
-@description('Elastic pool dos bancos de clientes (DTU). Ex.: StandardPool/Standard 50, 100…')
+@description('Bancos de clientes: serverless (padrão, cada banco paga o próprio uso e pausa ocioso) ou elastic pool (custo fixo, compensa com muitos clientes ativos)')
+param clientDbPool bool = false
+@description('Service objective dos bancos novos quando não há pool (GP_S_Gen5_2 = serverless General Purpose até 2 vCores)')
+param clientDbServiceObjective string = 'GP_S_Gen5_2'
+@description('Tamanho máximo inicial dos bancos novos em GB (o armazenamento é cobrado pelo máximo; o portal aumenta sozinho quando passa de 70%)')
+param clientDbMaxSizeGB int = 16
+@description('Elastic pool dos bancos de clientes (DTU), só com clientDbPool = true. Ex.: StandardPool/Standard 50, 100…')
 param poolSkuName string = 'StandardPool'
 param poolTier string = 'Standard'
 param poolDtu int = 50
@@ -181,7 +187,7 @@ resource portalDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
   location: location
   sku: { name: 'S0', tier: 'Standard' }
 }
-resource pool 'Microsoft.Sql/servers/elasticPools@2023-08-01-preview' = {
+resource pool 'Microsoft.Sql/servers/elasticPools@2023-08-01-preview' = if (clientDbPool) {
   parent: sql
   name: names.pool
   location: location
@@ -300,7 +306,9 @@ var baseEnv = [
   { name: 'TENANT_SQL_SERVER', value: sqlFqdn }
   { name: 'TENANT_SQL_USER', value: sqlAdminLogin }
   { name: 'TENANT_SQL_PASSWORD', secretRef: 'tenant-sql-password' }
-  { name: 'TENANT_SQL_ELASTIC_POOL', value: names.pool }
+  { name: 'TENANT_SQL_ELASTIC_POOL', value: clientDbPool ? names.pool : '' }
+  { name: 'TENANT_SQL_SERVICE_OBJECTIVE', value: clientDbPool ? '' : clientDbServiceObjective }
+  { name: 'TENANT_DB_MAX_SIZE_GB', value: string(clientDbMaxSizeGB) }
   { name: 'JOB_RUNNER', value: 'queue' }
   { name: 'JOB_SIGNING_SECRET', secretRef: 'job-signing-secret' }
   { name: 'WORKER_TOKEN', secretRef: 'worker-token' }

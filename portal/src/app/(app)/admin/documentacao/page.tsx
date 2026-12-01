@@ -8,7 +8,7 @@ import { PrintButton } from "@/components/report/ReportToolbar";
  * quando a arquitetura mudar. "Exportar PDF" usa a impressão do navegador (estilos @media print em globals.css).
  */
 export const metadata = { title: "Documentação técnica · Assessment365" };
-const UPDATED = "27/11/2026";
+const UPDATED = "01/12/2026";
 
 const TOC = [
   ["visao", "1. Visão geral"],
@@ -114,9 +114,9 @@ export default async function Documentacao() {
             <li><b>Fim:</b> log completo enviado (gzip), agregados gravados no banco do cliente, relatório disponível.</li>
           </ol>
           <H>Coleta dividida em lotes</H>
-          <p>Com mais de 60 sites, arquivos e lixeira viram lotes de até 40 sites (sites muito grandes ficam sozinhos), registrados em <C>AssessmentTask</C>. Outros containers pegam lotes até o teto da coleta (<C>params.files_containers</C>, “Containers em paralelo”, padrão 4) e a coleta principal também trabalha enquanto espera.</p>
+          <p>Com mais de 60 sites, arquivos e lixeira viram lotes de até 40 sites (sites muito grandes ficam sozinhos), registrados em <C>AssessmentTask</C>. Outros containers pegam lotes até o teto da coleta (<C>params.files_containers</C>, “Containers em paralelo”, padrão 4) e a coleta principal também trabalha enquanto espera. Os lotes são entregues <b>dos menores para os maiores</b>: a maior parte dos sites termina cedo e os sites gigantes (um por lote, horas cada) ficam para o fim.</p>
           <H>Retomada</H>
-          <p>Trabalho sem sinal por 10 minutos volta para a fila (“Interrompida · aguardando retomada”). Cada site tem progresso próprio em <C>dbo.execution_progress</C>, então só o que faltou é refeito. Na retomada o coletor limpa linhas parciais dos sites incompletos e, ao final, deduplica (<C>Repair-ExecutionDuplicates</C>). Lotes falhos voltam para a fila até 3 tentativas.</p>
+          <p>Trabalho sem sinal por 10 minutos volta para a fila (“Interrompida · aguardando retomada”). Cada site tem progresso próprio em <C>dbo.execution_progress</C>, então só o que faltou é refeito. Na retomada o coletor limpa linhas parciais dos sites incompletos e, ao final, deduplica (<C>Repair-ExecutionDuplicates</C>). Lotes falhos voltam para a fila até 3 tentativas. A coleta desiste depois de 4 quedas seguidas <b>sem progresso</b>; queda depois de pelo menos 1 hora de trabalho (ex.: limite de 24 h do container) não conta. “Continuar de onde parou” zera as tentativas e refaz só os lotes que faltam.</p>
           <H>Tipos de execução</H>
           <T head={["Tipo", "Script", "O que faz"]} rows={[
             [<C key="1">COLETA</C>, "Invoke-SaasAssessment.ps1", "Levantamento M365 ou Google Workspace"],
@@ -274,6 +274,9 @@ export default async function Documentacao() {
             ["Coleta “Interrompida · aguardando retomada”", "Container caiu ou ficou sem sinal por 10 min", "Nada: volta para a fila e retoma; se repetir, ver o log"],
             ["Coleta na fila sem iniciar", "Regra KEDA sem leitura da fila ou teto atingido", "Ver execuções do job ctassess-coletor e o usuário queue_reader"],
             ["Relatório com números dobrados", "Duplicatas de uma retomada antiga", "Botão “Corrigir duplicatas” na execução"],
+            ["Coleta “Falhou” depois de dias rodando", "Quedas seguidas sem progresso (ex.: banco do cliente lento demais)", "Ver o log; corrigir a causa (ex.: aumentar o banco) e usar “Continuar de onde parou”"],
+            ["Coleta muito lenta em sites gigantes", "Banco do cliente pequeno (ex.: Azure SQL S0/S1/S2 de banco externo)", "Aumentar o banco durante a coleta (S3+ ou serverless) e voltar depois"],
+            ["Banco do cliente cheio", "Limite (tamanho máximo) atingido", "Bancos gerenciados crescem sozinhos acima de 70%; banco externo: aumentar no Azure"],
             ["Diagnóstico: SharePoint recusa client secret", "Tenants novos exigem certificado para PnP", "Gerar certificado no portal"],
           ]} />
         </Sec>

@@ -287,7 +287,6 @@ export default async function Documentacao() {
             <li>Avisos por e-mail (opções: Microsoft Graph a partir de uma caixa da Cloud Target ou Azure Communication Services).</li>
             <li>Teste ponta a ponta com tenant Google Workspace real.</li>
             <li>Portal com mais de uma réplica: pools de conexão por banco de cliente são em memória.</li>
-            <li>Logo com cores anteriores ao Brandbook 2026 (aguarda SVG oficial do Marketing).</li>
           </ul>
         </Sec>
       </div>

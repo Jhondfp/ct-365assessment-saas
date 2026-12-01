@@ -15,7 +15,7 @@ Nenhum segredo fica neste arquivo: os valores estão no Key Vault do ambiente.
 | Ambiente do Container Apps | `ctassess-env` (certificado gerenciado do domínio `assessment.cloudtarget.com.br`) |
 | Registro de imagens (ACR) | `ctassessacrfkavhoh235cpq` (`ctassessacrfkavhoh235cpq.azurecr.io`) |
 | Key Vault | `ctassess-kv-fkavhoh235cp` |
-| Azure SQL | `ctassess-sql-fkavhoh235cpq` (banco do portal `ctassessment_portal` + elastic pool `ctassess-pool`) |
+| Azure SQL | `ctassess-sql-fkavhoh235cpq` (banco do portal `ctassessment_portal` + um banco serverless por cliente; sem elastic pool) |
 | Log Analytics | `ctassess-logs` (workspace id: `az monitor log-analytics workspace show -g rg-365gov-prod -n ctassess-logs --query customerId -o tsv`) |
 | Branch de trabalho | `claude/serene-edison-y8durm` (repositório `Jhondfp/ct-365assessment-saas`) |
 

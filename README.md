@@ -12,7 +12,7 @@ O portal usa o mesmo layout e a mesma autenticação mista do **Target360** (Nex
                  │   └ dashboard              │                          │
                  └──────┬──────────────┬──────┴───────────┬──────────────┘
                         │              │                  │
-                 ctassessment_portal   Key Vault     ctassess_<cliente>  (elastic pool, 1 banco por cliente,
+                 ctassessment_portal   Key Vault     ctassess_<cliente>  (serverless, 1 banco por cliente,
                  (usuários, clientes,  (secret/pfx    schema do ct-assessmentspo + procedures sp_dash_*)
                   execuções)            de cada cliente)
 ```
@@ -56,7 +56,7 @@ job/
   Start-Worker.ps1      pede trabalho ao portal (coleta ou lote) e roda; -Once = um trabalho por container
   Invoke-SaasBatches.ps1  coleta de arquivos dividida em lotes paralelos
   Dockerfile            PowerShell 7.4 + PnP.PowerShell
-infra/main.bicep        Azure SQL + elastic pool, Key Vault, ACR, Container Apps (portal + job do coletor), Log Analytics
+infra/main.bicep        Azure SQL (bancos de clientes serverless), Key Vault, ACR, Container Apps (portal + job do coletor), Log Analytics
 infra/deploy.sh         implantação completa (infra + build das imagens no ACR)
 ```
 
@@ -117,7 +117,7 @@ infra/deploy.sh
 
 Guarde `AUTH_SECRET` e `JOB_SIGNING_SECRET`: trocá-los derruba as sessões e invalida execuções em andamento. O script imprime a URL do portal e a **Redirect URI** do login Microsoft. Para habilitar o login Microsoft 365, siga `docs/login-entra-b2b.md` (App Registration de locatário único, Redirect URI do domínio do portal) e grave `deploy-entra-client-id`, `deploy-entra-tenant-id` e `deploy-entra-client-secret` no Key Vault.
 
-Recursos criados: Azure SQL (banco do portal S0 + elastic pool Standard 50 eDTU para os clientes), Key Vault (access policy só para a identidade do portal), ACR (usuário admin), Container Apps Environment, Container App do portal e o **job do coletor** disparado pela fila (`<prefix>-coletor`; `maxCollectors` = máximo de containers ao mesmo tempo, padrão 10; `collectorTimeoutSeconds` = tempo máximo de um container, padrão 24 h). Ambientes criados antes desta versão têm um worker sempre ligado (`<prefix>-worker`): rode o deploy com `REMOVE_OLD_WORKER=1` depois que as coletas dele terminarem. **Nenhuma atribuição de papel (RBAC) é criada**: basta Contributor no resource group.
+Recursos criados: Azure SQL (banco do portal S0; cada cliente ganha um banco **serverless** GP_S_Gen5_2, backup local, 16 GB iniciais que crescem sozinhos acima de 70% de uso, pausa após 60 min sem uso; `clientDbPool=true` volta ao elastic pool de custo fixo), Key Vault (access policy só para a identidade do portal), ACR (usuário admin), Container Apps Environment, Container App do portal e o **job do coletor** disparado pela fila (`<prefix>-coletor`; `maxCollectors` = máximo de containers ao mesmo tempo, padrão 10; `collectorTimeoutSeconds` = tempo máximo de um container, padrão 24 h). Ambientes criados antes desta versão têm um worker sempre ligado (`<prefix>-worker`): rode o deploy com `REMOVE_OLD_WORKER=1` depois que as coletas dele terminarem. **Nenhuma atribuição de papel (RBAC) é criada**: basta Contributor no resource group.
 
 ## O coletor
 

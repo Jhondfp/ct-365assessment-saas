@@ -76,7 +76,7 @@ export default async function Documentacao() {
             ["Quem usa", "Somente a equipe Cloud Target nesta fase (perfis Administrador, Executor, Visualizador)"],
             ["Stack do portal", "Next.js 15 (App Router, Server Actions) · Auth.js v5 · Prisma 6 · Tailwind · layout do Target360"],
             ["Stack do coletor", "PowerShell 7.4 · PnP.PowerShell · Microsoft Graph · APIs do Google Workspace (Admin SDK) · AWS CLI v2"],
-            ["Bancos", "Azure SQL: 1 banco do portal + 1 banco por cliente (elastic pool)"],
+            ["Bancos", "Azure SQL: 1 banco do portal + 1 banco serverless por cliente"],
           ]} />
         </Sec>
 
@@ -86,7 +86,7 @@ export default async function Documentacao() {
             <Box title="Portal · ctassess-portal" tone="purple">Container App (1 vCPU, 2 GiB). Telas, fila de trabalho, relatórios, APIs do coletor, acesso ao Key Vault e aos bancos.</Box>
             <Box title="Coletor · ctassess-coletor" tone="purple">Container Apps Job disparado pela fila (2 vCPU, 4 GiB, até 10 execuções, 24 h máx.). Uma execução = um trabalho.</Box>
             <Box title="Banco do portal · ctassessment_portal" tone="blue">Usuários, perfis, clientes, execuções, lotes, auditoria. Prisma.</Box>
-            <Box title="Bancos dos clientes · elastic pool" tone="blue">1 banco por cliente (silo) com o schema do coletor e as procedures do dashboard.</Box>
+            <Box title="Bancos dos clientes · serverless" tone="blue">1 banco por cliente (silo), pausa quando ocioso, com o schema do coletor e as procedures do dashboard.</Box>
             <Box title="Key Vault" tone="orange">Credenciais de cada cliente, senhas dos bancos, segredos de implantação (deploy-*). Access policies, sem RBAC.</Box>
           </div>
           <p className="text-xs text-slate-500">Fluxo: usuário → portal → fila no banco do portal → regra KEDA dispara o coletor → coletor pede trabalho ao portal, lê a configuração, coleta no tenant do cliente e grava no banco do cliente → portal lê o banco do cliente para montar o relatório.</p>
@@ -94,7 +94,7 @@ export default async function Documentacao() {
             ["Container Apps Environment", <C key="a">ctassess-env</C>, "Hospeda o portal e o job do coletor; certificado gerenciado do domínio próprio"],
             ["Container App (portal)", <C key="b">ctassess-portal</C>, "Next.js na porta 3000; domínio assessment.cloudtarget.com.br (SNI, certificado gerenciado)"],
             ["Container Apps Job (coletor)", <C key="c">ctassess-coletor</C>, "Disparado por regra KEDA mssql a cada 30 s; maxExecutions = maxCollectors (10)"],
-            ["Azure SQL Server", <C key="d">ctassess-sql-fkavhoh235cpq</C>, "Banco do portal (S0) e elastic pool dos clientes (Standard, 50 eDTU); auditoria ligada"],
+            ["Azure SQL Server", <C key="d">ctassess-sql-fkavhoh235cpq</C>, "Banco do portal (S0) e um banco serverless GP_S_Gen5_2 por cliente (paga o uso; armazenamento pelo tamanho máximo, que o portal aumenta acima de 70%); auditoria ligada"],
             ["Key Vault", <C key="e">ctassess-kv-fkavhoh235cp</C>, "Segredos; logs de auditoria no Log Analytics"],
             ["Container Registry", <C key="f">ctassessacrfkavhoh235cpq</C>, "Imagens ctassessment-portal e ctassessment-job (tag = commit)"],
             ["Log Analytics", <C key="g">ctassess-logs</C>, "Logs dos containers e auditoria (SQL e Key Vault), 30 dias"],
@@ -225,7 +225,7 @@ export default async function Documentacao() {
             [<C key="4">AUTH_LOCAL_LOGIN, BOOTSTRAP_ADMIN_*</C>, "Login local e primeiro administrador"],
             [<C key="5">INTERNAL_EMAIL_DOMAINS, ADMIN_EMAILS</C>, "Regras de entrada"],
             [<C key="6">SECRET_STORE, KEY_VAULT_URI</C>, "Onde ficam os segredos (keyvault em produção)"],
-            [<C key="7">TENANT_SQL_*</C>, "Servidor e elastic pool dos bancos de clientes"],
+            [<C key="7">TENANT_SQL_*</C>, "Servidor dos bancos de clientes; TENANT_SQL_SERVICE_OBJECTIVE (GP_S_Gen5_2) e TENANT_DB_MAX_SIZE_GB (16) dos bancos novos"],
             [<C key="8">JOB_RUNNER, JOB_SIGNING_SECRET, WORKER_TOKEN, QUEUE_SQL_PASSWORD</C>, "Fila (queue em produção), assinatura dos tokens, autenticação do coletor, usuário de leitura da fila"],
             [<C key="9">PORTAL_CALLBACK_URL, JOB_IMAGE</C>, "Endereço que o coletor usa (host padrão) e imagem do coletor"],
           ]} />
@@ -246,7 +246,7 @@ export default async function Documentacao() {
             ["Segredo do app de login (Entra)", "Antes de 24/11/2027", "Novo segredo no App Registration → deploy-entra-client-secret no Key Vault → secret entra-secret do portal"],
             ["Certificados dos clientes", "2 anos após a geração", "Gerar novo na aba Conexão e enviar o .cer ao cliente"],
             ["Certificado do domínio", "Automático", "Certificado gerenciado do Container Apps (renovação automática)"],
-            ["Crescimento dos bancos", "Mensal", "Excluir coletas antigas (Administrador) e acompanhar o elastic pool"],
+            ["Crescimento dos bancos", "Mensal", "Excluir coletas antigas (Administrador); o limite de cada banco cresce sozinho e cobra pelo máximo configurado"],
             ["Escala do coletor", "Conforme a demanda", "maxCollectors (Bicep) e “Containers em paralelo” por coleta"],
           ]} />
         </Sec>

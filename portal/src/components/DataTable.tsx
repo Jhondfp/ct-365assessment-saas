@@ -1,5 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+
+const PRINT_MAX = 300;
 
 /** Formatos de célula (funções não atravessam do servidor para o cliente, então o formato vai como nome). */
 export type ColKind = "text" | "num" | "bytes" | "pct" | "date" | "bool" | "link" | "badge";
@@ -26,12 +29,20 @@ function fmt(v: unknown, kind: ColKind = "text") {
 const isNumeric = (k?: ColKind) => k === "num" || k === "bytes" || k === "pct";
 
 /** Tabela do relatório: busca, ordenação por coluna, exportação CSV e "mostrar mais". */
-export function DataTable({ cols, rows, file, initialSort, pageSize = 15, searchPlaceholder = "Buscar…", empty = "Sem dados." }: {
-  cols: Col[]; rows: Row[]; file: string; initialSort?: { key: string; dir: "asc" | "desc" }; pageSize?: number; searchPlaceholder?: string; empty?: string;
+export function DataTable({ cols, rows, file, initialSort, pageSize = 15, printMax = PRINT_MAX, searchPlaceholder = "Buscar…", empty = "Sem dados." }: {
+  cols: Col[]; rows: Row[]; file: string; initialSort?: { key: string; dir: "asc" | "desc" }; pageSize?: number; printMax?: number; searchPlaceholder?: string; empty?: string;
 }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState(initialSort ?? null);
   const [limit, setLimit] = useState(pageSize);
+  // Imprimir/PDF: todas as linhas (até PRINT_MAX), não só a página aberta na tela
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const on = () => flushSync(() => setPrinting(true)), off = () => setPrinting(false);
+    window.addEventListener("beforeprint", on); window.addEventListener("afterprint", off);
+    return () => { window.removeEventListener("beforeprint", on); window.removeEventListener("afterprint", off); };
+  }, []);
+  const shown = printing ? Math.max(Math.min(limit, printMax), printMax) : limit;
   const data = useMemo(() => {
     const needle = q.trim().toLowerCase();
     let r = needle ? rows.filter((row) => cols.some((c) => String(row[c.key] ?? "").toLowerCase().includes(needle))) : rows;
@@ -73,7 +84,7 @@ export function DataTable({ cols, rows, file, initialSort, pageSize = 15, search
             <tr>
               {cols.map((c) => (
                 <th key={c.key} style={{ width: c.width }} className={isNumeric(c.kind) ? "text-right" : ""}>
-                  <button type="button" className="inline-flex items-center gap-1 uppercase hover:text-ct-ink" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key && s.dir === "desc" ? "asc" : "desc" }))}>
+                  <button type="button" className="inline-flex items-center gap-1 uppercase hover:text-ct-ink print:pointer-events-none" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key && s.dir === "desc" ? "asc" : "desc" }))}>
                     {c.label}{sort?.key === c.key && <span aria-hidden>{sort.dir === "desc" ? "↓" : "↑"}</span>}
                   </button>
                 </th>
@@ -81,7 +92,7 @@ export function DataTable({ cols, rows, file, initialSort, pageSize = 15, search
             </tr>
           </thead>
           <tbody>
-            {data.slice(0, limit).map((r, i) => (
+            {data.slice(0, shown).map((r, i) => (
               <tr key={i}>
                 {cols.map((c) => (
                   <td key={c.key} className={isNumeric(c.kind) ? "text-right tabular-nums" : "max-w-[28rem] break-words"}>
@@ -95,6 +106,9 @@ export function DataTable({ cols, rows, file, initialSort, pageSize = 15, search
           </tbody>
         </table>
       </div>
+      {data.length > shown && (
+        <p className="mt-2 hidden text-xs text-slate-500 print:block">Mostrando {shown.toLocaleString("pt-BR")} de {data.length.toLocaleString("pt-BR")} linhas. A lista completa está no CSV do portal.</p>
+      )}
       {data.length > limit && (
         <div className="mt-3 text-center print:hidden"><button type="button" className="btn-secondary btn-sm" onClick={() => setLimit((l) => l + pageSize * 3)}>Mostrar mais ({(data.length - limit).toLocaleString("pt-BR")} restantes)</button></div>
       )}

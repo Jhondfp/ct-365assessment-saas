@@ -7,6 +7,7 @@ import { duplicateGroups, evolution, usage, versionSites } from "@/lib/reportExt
 import { reportData, reportExecutions, sectionCounts, SECTIONS, SECTION_WORKLOAD, type SectionKey } from "@/lib/report";
 import { Empty, PageHeader } from "@/components/ui";
 import { PrintButton, ReportToolbar } from "@/components/report/ReportToolbar";
+import { PrintHeader } from "@/components/report/PrintHeader";
 import { ReportBody, ReportShell, ReportTabs } from "@/components/report/ReportShell";
 import { GoogleReport } from "@/components/report/GoogleReport";
 import { AwsReport } from "@/components/report/AwsReport";
@@ -33,7 +34,8 @@ export default async function Relatorio({ params, searchParams }: { params: Prom
     const g = await awsData(c.id, current);
     return (
       <ReportShell>
-        <PageHeader title={`Levantamento AWS · ${c.name}`} subtitle={<>Coleta de {execs.find((e) => e.id === current)?.label} · foco na migração para o Azure</>} actions={<PrintButton />} />
+        <PrintHeader client={c.name} title="Levantamento AWS → Azure" subtitle={`Coleta de ${execs.find((e) => e.id === current)?.label}`} />
+        <div className="print:hidden"><PageHeader title={`Levantamento AWS · ${c.name}`} subtitle={<>Coleta de {execs.find((e) => e.id === current)?.label} · foco na migração para o Azure</>} actions={<PrintButton />} /></div>
         <div className="mb-5"><ReportToolbar execs={execs.map(({ id, label }) => ({ id, label }))} current={current} compare={null} /></div>
         <ReportBody><AwsReport d={g} exportHref={`/api/relatorio/${c.id}/migracao?${new URLSearchParams({ execution: current }).toString()}`} /></ReportBody>
       </ReportShell>
@@ -42,7 +44,8 @@ export default async function Relatorio({ params, searchParams }: { params: Prom
     const g = await googleData(c.id, current);
     return (
       <ReportShell>
-        <PageHeader title={`Levantamento Google Workspace · ${c.name}`} subtitle={<>Coleta de {execs.find((e) => e.id === current)?.label} · foco na migração para o Microsoft 365</>} actions={<PrintButton />} />
+        <PrintHeader client={c.name} title="Levantamento Google Workspace → Microsoft 365" subtitle={`Coleta de ${execs.find((e) => e.id === current)?.label}`} />
+        <div className="print:hidden"><PageHeader title={`Levantamento Google Workspace · ${c.name}`} subtitle={<>Coleta de {execs.find((e) => e.id === current)?.label} · foco na migração para o Microsoft 365</>} actions={<PrintButton />} /></div>
         <div className="mb-5"><ReportToolbar execs={execs.map(({ id, label }) => ({ id, label }))} current={current} compare={null} /></div>
         <ReportBody><GoogleReport d={g} exportHref={`/api/relatorio/${c.id}/migracao?${new URLSearchParams({ execution: current }).toString()}`} /></ReportBody>
       </ReportShell>
@@ -70,6 +73,8 @@ export default async function Relatorio({ params, searchParams }: { params: Prom
 
   return (
     <ReportShell>
+      <PrintHeader client={c.name} title={`Assessment Microsoft 365 · ${SECTIONS.find((x) => x.key === secao)?.label ?? ""}`} subtitle={`Coleta de ${label}${compare ? ` · comparando com ${execs.find((e) => e.id === compare)?.label}` : ""}`} />
+      <div className="print:hidden">
       <PageHeader
         title={`Relatório · ${c.name}`}
         subtitle={<>Coleta de {label}{compare && <> · comparando com {execs.find((e) => e.id === compare)?.label}</>}</>}
@@ -78,6 +83,7 @@ export default async function Relatorio({ params, searchParams }: { params: Prom
           <PrintButton />
         </>}
       />
+      </div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <ReportToolbar execs={execs.map(({ id, label }) => ({ id, label }))} current={current} compare={compare} />
         <a className="text-xs text-slate-500 hover:text-ct-purple print:hidden" href={`/relatorio/${c.id}?execution=${encodeURIComponent(current)}`} target="_blank" rel="noopener">Abrir dashboard clássico ↗</a>

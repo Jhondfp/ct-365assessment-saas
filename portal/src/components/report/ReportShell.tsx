@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 /**
@@ -14,6 +14,13 @@ export function ReportShell({ children }: { children: React.ReactNode }) {
   const [pending, start] = useTransition();
   const [target, setTarget] = useState<string | null>(null);
   const go = (href: string, key?: string) => { setTarget(key ?? null); start(() => router.push(href, { scroll: false })); };
+  useEffect(() => {
+    let opened: HTMLDetailsElement[] = [];
+    const on = () => { opened = [...document.querySelectorAll<HTMLDetailsElement>("main details:not([open])")]; opened.forEach((d) => (d.open = true)); };
+    const off = () => { opened.forEach((d) => (d.open = false)); opened = []; };
+    window.addEventListener("beforeprint", on); window.addEventListener("afterprint", off);
+    return () => { window.removeEventListener("beforeprint", on); window.removeEventListener("afterprint", off); };
+  }, []);
   return (
     <Ctx.Provider value={{ go, pending, target: pending ? target : null }}>
       {pending && <div className="fixed inset-x-0 top-0 z-50 h-1 overflow-hidden bg-ct-purple/15 print:hidden" role="progressbar" aria-label="Carregando"><div className="h-full w-1/3 animate-[ctload_1.1s_ease-in-out_infinite] bg-ct-purple" /></div>}

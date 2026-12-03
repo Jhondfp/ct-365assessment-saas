@@ -388,7 +388,7 @@ export function SiteSection({ d, p, type, versions = [], hygieneHref, duplicates
       {type === "SharePoint" && (duplicates.length > 0 || (d.duplicates?.length ?? 0) > 0) && (
         <Card title="Arquivos duplicados (candidatos)" aside={<span className="text-xs text-slate-500">mesmo conteúdo (hash) em mais de um lugar</span>}>
           {duplicates.length > 0 ? (
-            <DataTable file="duplicados" pageSize={10} initialSort={{ key: "wasted", dir: "desc" }} cols={[
+            <DataTable printMax={25} file="duplicados" pageSize={10} initialSort={{ key: "wasted", dir: "desc" }} cols={[
               { key: "name", label: "Arquivo" }, { key: "type", label: "Tipo" }, { key: "copies", label: "Cópias", kind: "num" }, { key: "sites", label: "Sites", kind: "num" },
               { key: "size", label: "Tamanho", kind: "bytes" }, { key: "wasted", label: "Espaço repetido", kind: "bytes" }, { key: "csv", label: "Onde estão", kind: "link", hrefKey: "csvHref" },
             ]} rows={duplicates.map((x) => ({ ...x, csv: "↓ CSV", csvHref: dupHref ? dupHref(x.hash) : "" }))} />

@@ -24,12 +24,39 @@ body { @apply bg-slate-50 text-ct-ink antialiased; }
 
 /* Impressão / PDF (relatório e relatório executivo): só o conteúdo, sem menu, A4 */
 @media print {
-  @page { size: A4; margin: 14mm 12mm; }
+  @page {
+    size: A4; margin: 12mm 11mm 15mm;
+    @bottom-left { content: "Cloud Target · Assessment365"; font: 8pt Poppins, sans-serif; color: #64748b; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Poppins, sans-serif; color: #64748b; }
+  }
+  html { font-size: 13px; }
   body { @apply bg-white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   aside, details.md\:hidden, .print\:hidden { display: none !important; }
-  main { max-width: none !important; padding: 0 !important; }
-  .card { @apply shadow-none; break-inside: avoid; }
+  main { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  .min-w-0.flex-1 { width: 100% !important; }
+  /* cards grandes quebram entre páginas (antes iam inteiros para a próxima e deixavam meia página em branco);
+     títulos, linhas de tabela e barras não se separam do conteúdo */
+  .card { box-shadow: none !important; break-inside: auto !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 14px 16px; }
+  .card-title, h2, h3 { break-after: avoid; }
+  .tbl thead { display: table-header-group; }
+  .tbl tr, li, .card > p { break-inside: avoid; }
+  .overflow-x-auto { overflow: visible !important; }
+  .tbl { font-size: 11px; }
+  .tbl th, .tbl td { padding-top: 5px !important; padding-bottom: 5px !important; }
+  /* mesmas colunas da tela (a folha A4 tem a largura de um celular deitado e cairia nas colunas do celular) */
+  .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .lg\:col-span-2 { grid-column: span 2 / span 2 !important; }
+  .lg\:col-span-3 { grid-column: span 3 / span 3 !important; }
+  .xl\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .xl\:grid-cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .grid { gap: 12px !important; }
+  .space-y-6 > * + * { margin-top: 14px !important; }
+  /* links (sites e documentos) continuam clicáveis no PDF: destacados para o leitor saber que dá para abrir */
   a { text-decoration: none !important; }
+  main a[href^="http"] { color: #7A1AA0 !important; }
+  main a[href^="http"]::after { content: " ↗"; font-size: 0.8em; }
 }
 
 @keyframes ctload { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

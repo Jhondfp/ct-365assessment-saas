@@ -72,6 +72,7 @@ Teste de ponta a ponta local: `docker compose up -d db`, portal com `JOB_RUNNER=
 
 ## Pendências conhecidas
 
+- Segurança (Defender for Cloud, dependências, rede privada): `docs/TODO-seguranca.md`.
 - Billing/créditos (existiam no esqueleto anterior; ficaram fora desta versão).
 - Agendamento recorrente de coletas.
 - Teste com tenant Microsoft 365 real (certificado + PnP no container Linux).
